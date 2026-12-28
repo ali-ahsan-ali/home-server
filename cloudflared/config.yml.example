@@ -1,31 +1,29 @@
-# Cloudflare Tunnel "home" for example.com & example.org. To publish another container:
+# Cloudflare Tunnel "home" for example.org. To publish another container:
 #   1. add a hostname below (service = the port it listens on, on this host)
 #   2. add proxied CNAME to YOUR-TUNNEL-UUID.cfargotunnel.com
-#   3. docker compose -f /home/user/server/cloudflared/docker-compose.yml restart
+#   3. update remote tunnel config (or restart cloudflared)
 # Note: portainer is served privately over Tailscale (tsdproxy) only, never over public tunnel.
 tunnel: YOUR-TUNNEL-UUID
 credentials-file: /etc/cloudflared/credentials.json
 ingress:
-  - hostname: jellyseerr.example.com
+  - hostname: jellyseerr.example.org
     service: http://localhost:5055
-  - hostname: sonarr.example.com
+  - hostname: sonarr.example.org
     service: http://localhost:8989
-  - hostname: radarr.example.com
+  - hostname: radarr.example.org
     service: http://localhost:7878
-  - hostname: prowlarr.example.com
+  - hostname: prowlarr.example.org
     service: http://localhost:9696
-  - hostname: qbittorrent.example.com
+  - hostname: qbittorrent.example.org
     service: http://localhost:9090
-  - hostname: homeassistant.example.com
+  - hostname: homeassistant.example.org
     service: http://127.0.0.1:8123
-  - hostname: example.com
-    service: http://127.0.0.1:3005
-  - hostname: www.example.com
+  - hostname: home.example.org
     service: http://127.0.0.1:3005
   - hostname: example.org
     service: http://localhost:8097
   - hostname: www.example.org
     service: http://localhost:8097
-  - hostname: photos.example.com
+  - hostname: photos.example.org
     service: http://127.0.0.1:2283
   - service: http_status:404

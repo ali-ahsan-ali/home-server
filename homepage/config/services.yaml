@@ -1,7 +1,7 @@
 - Daily:
     - Home Assistant:
         icon: home-assistant.svg
-        href: https://homeassistant.example.com
+        href: https://homeassistant.example.org
         description: Smart home & automations
         siteMonitor: http://192.168.1.100:8123/manifest.json
         widget:
@@ -10,7 +10,7 @@
           key: "{{HOMEPAGE_VAR_HA_TOKEN}}"
     - Immich Photos:
         icon: immich.svg
-        href: https://photos.example.com
+        href: https://photos.example.org
         description: Photo library & backup
         siteMonitor: http://192.168.1.100:2283/api/server/ping
     - Resume (example.org):
@@ -27,7 +27,7 @@
         siteMonitor: http://192.168.1.100:8096/health
     - Jellyseerr:
         icon: jellyseerr.svg
-        href: https://jellyseerr.example.com
+        href: https://jellyseerr.example.org
         description: Movie & TV requests
         siteMonitor: http://192.168.1.100:5055/api/v1/status
         widget:
@@ -48,7 +48,7 @@
 - Downloads:
     - Sonarr:
         icon: sonarr.svg
-        href: https://sonarr.example.com
+        href: https://sonarr.example.org
         description: TV series
         siteMonitor: http://192.168.1.100:8989/ping
         widget:
@@ -57,7 +57,7 @@
           key: "{{HOMEPAGE_VAR_SONARR_KEY}}"
     - Radarr:
         icon: radarr.svg
-        href: https://radarr.example.com
+        href: https://radarr.example.org
         description: Movies
         siteMonitor: http://192.168.1.100:7878/ping
         widget:
@@ -66,7 +66,7 @@
           key: "{{HOMEPAGE_VAR_RADARR_KEY}}"
     - Prowlarr:
         icon: prowlarr.svg
-        href: https://prowlarr.example.com
+        href: https://prowlarr.example.org
         description: Indexers
         siteMonitor: http://192.168.1.100:9696/ping
         widget:
@@ -75,7 +75,7 @@
           key: "{{HOMEPAGE_VAR_PROWLARR_KEY}}"
     - qBittorrent:
         icon: qbittorrent.svg
-        href: https://qbittorrent.example.com
+        href: https://qbittorrent.example.org
         description: Downloads
         siteMonitor: http://192.168.1.100:9090
 

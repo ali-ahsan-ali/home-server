@@ -41,7 +41,7 @@ services:
       PUID: "1000"
       PGID: "1000"
       TZ: Australia/Sydney
-      HOMEPAGE_ALLOWED_HOSTS: example.com,www.example.com,home.your-tailnet.ts.net,localhost:3005,127.0.0.1:3005,localhost:3000,127.0.0.1:3000,172.17.0.1:3005
+      HOMEPAGE_ALLOWED_HOSTS: home.example.org,home.your-tailnet.ts.net,localhost:3005,127.0.0.1:3005,localhost:3000,127.0.0.1:3000,172.17.0.1:3005
     ports:
       - "127.0.0.1:3005:3000"
       - "172.17.0.1:3005:3000"

@@ -1,4 +1,4 @@
-const ORIGIN_HOST = "dns-origin.example.com";
+const ORIGIN_HOST = "dns-origin.example.org";
 const SECRET_PATH = "/dns-query/YOUR-SECRET-PATH";
 const FALLBACK_DOH = "https://family.cloudflare-dns.com/dns-query";
 const ORIGIN_TIMEOUT_MS = 2500;
