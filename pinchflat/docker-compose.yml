@@ -1,0 +1,31 @@
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  pinchflat:
+    image: ghcr.io/kieraneglin/pinchflat:latest@sha256:01b4f98aabaf3f5fe394213f7a32578c9e84e42080f52e2f8334021a4473b202 # rev 0688e88
+    container_name: pinchflat
+    restart: unless-stopped
+    logging: *logging
+    user: "1000:1000"
+    cpus: "1.5"
+    mem_limit: 1g
+    environment:
+      TZ: Australia/Sydney
+    ports:
+      - "127.0.0.1:8945:8945"
+      - "172.17.0.1:8945:8945"
+    volumes:
+      - /opt/docker/.config/pinchflat:/config
+      - /ssd/media-server/data/media/highlights:/downloads
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8945/healthcheck >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    labels:
+      - tsdproxy.enable=true
+      - tsdproxy.name=pinchflat
+      - tsdproxy.container_port=8945

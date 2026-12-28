@@ -5,12 +5,19 @@ x-logging: &logging
     max-size: "10m"
     max-file: "3"
 
-# All app services use network_mode: host, so they bind directly on the host
-# ports below; `ports:` is ignored in host mode and has been removed.
+# Most app services use network_mode: host, so they bind directly on the host
+# ports below; `ports:` is ignored in host mode. maintainerr and bazarr have no
+# login, so they run on the bridge network and publish only on loopback plus the
+# docker0 gateway (172.17.0.1), which is how tsdproxy reaches them (same as beszel).
+#
+# Images are pinned as tag@digest (2026-11-20). Watchtower runs monitor-only, so
+# updating means: edit the tag + digest here, then `docker compose pull <svc> && docker compose up -d <svc>`.
+# Pre-change copy of this file: /ssd/backups/pre-swarm-media-20261120/docker-compose.yml
 services:
   radarr: # :7878
     container_name: radarr
-    image: ghcr.io/hotio/radarr:latest
+    image: ghcr.io/hotio/radarr:release-7.0.3.10918@sha256:2d53019fa4a9da7aaff372fa477a666eaecf7a1370b2231ccf1db02b8a0ca305
+    mem_limit: 1g
     restart: unless-stopped
     logging: *logging
     environment:
@@ -35,7 +42,8 @@ services:
 
   sonarr: # :8989
     container_name: sonarr
-    image: ghcr.io/hotio/sonarr:latest
+    image: ghcr.io/hotio/sonarr:release-4.0.20.3014@sha256:4b7d2569dcae81bd29c558c2db68f3de46db3422f93f56645b1f4068084e1aa9
+    mem_limit: 1g
     restart: unless-stopped
     logging: *logging
     environment:
@@ -62,8 +70,10 @@ services:
       start_period: 30s
 
   jellyfin: # :8096
-    image: lscr.io/linuxserver/jellyfin:latest
+    image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls60@sha256:b10044530553b2506f06279bf0b5223f9534f434f87a277da4b8fa8ac386cb58
     container_name: jellyfin
+    # 6g: transcode segments live in /dev/shm (tmpfs pages count against this limit)
+    mem_limit: 6g
     logging: *logging
     environment:
       - PUID=${USER_ID}
@@ -72,8 +82,10 @@ services:
     volumes:
       - ${CONFIG_ROOT:-.}/jellyfin:/config
       - ${DATA_ROOT}:/data
-      - /tmp/jellyfin-transcode:/transcode
+      # RAM transcodes: Jellyfin TranscodingTempPath=/transcode/jellyfin (created on demand)
+      - /dev/shm:/transcode
     devices:
+      # Intel N100 iGPU for QSV/VAAPI transcoding, tone mapping and trickplay
       - /dev/dri/renderD128:/dev/dri/renderD128
       - /dev/dri/card0:/dev/dri/card0
     restart: unless-stopped
@@ -90,7 +102,8 @@ services:
       start_period: 60s
 
   jellyseerr: # :5055
-    image: ghcr.io/seerr-team/seerr:latest
+    image: ghcr.io/seerr-team/seerr:v3.5.2@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2
+    mem_limit: 1536m
     container_name: jellyseerr
     logging: *logging
     environment:
@@ -113,7 +126,8 @@ services:
       start_period: 30s
 
   prowlarr: # :9696
-    image: lscr.io/linuxserver/prowlarr:latest
+    image: lscr.io/linuxserver/prowlarr:3.0.2.5780-ls169@sha256:45117ba8439e2337a92ffe38a451a4dafc0be771754d05d88cdf102419d09646
+    mem_limit: 1g
     container_name: prowlarr
     logging: *logging
     environment:
@@ -128,6 +142,10 @@ services:
       - tsdproxy.name=prowlarr
       - tsdproxy.container_port=9696
     network_mode: host
+    # Same resolvers as sonarr (bypass the host's Tailscale MagicDNS for indexer lookups)
+    dns:
+      - 192.168.1.1
+      - 1.1.1.1
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9696/ping"]
       interval: 30s
@@ -136,8 +154,9 @@ services:
       start_period: 30s
 
   qbittorrent: # webui :9090, torrent :6881 tcp/udp
-    image: lscr.io/linuxserver/qbittorrent:libtorrentv1
+    image: lscr.io/linuxserver/qbittorrent:libtorrentv1-5.3.0_v1.2.20-ls143@sha256:af27cd12a03869cab337537ca61dd2b40a6c6487dd6881eab6cbfff38853e047
     container_name: qbittorrent
+    mem_limit: 3g
     logging: *logging
     environment:
       - PUID=${USER_ID}
@@ -162,77 +181,93 @@ services:
       retries: 3
       start_period: 30s
 
-  # Maintained fork of the archived containrrr/watchtower (works with Docker 29+)
+  # Maintained fork of the archived containrrr/watchtower (works with Docker 29+).
+  # Monitor-only: it reports available updates on Fridays 18:00 and never swaps images.
   watchtower:
-    image: nickfedor/watchtower:1
+    image: nickfedor/watchtower:1.24.1@sha256:617a7d5523280cb73adac4d7977604afbe66b7ea86211f2ae0cbfa2043041d61
     container_name: watchtower
     restart: unless-stopped
     logging: *logging
     environment:
-      - WATCHTOWER_CLEANUP=true
-      - WATCHTOWER_SCHEDULE=0 0 4 * * *
+      - WATCHTOWER_MONITOR_ONLY=true
+      - WATCHTOWER_SCHEDULE=0 0 18 * * 5
       - WATCHTOWER_NOTIFICATION_URL=${NOTIFY_SHOUTRRR_URL}
       - TZ=${TIMEZONE}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
 
   autoheal:
-    image: willfarrell/autoheal:latest
+    image: willfarrell/autoheal:latest@sha256:1f05fc7fabb8ea716c8acd6d43bf286be0028ae6f18e21df9320c570b8ba8a18
     container_name: autoheal
     restart: unless-stopped
     logging: *logging
     environment:
       - AUTOHEAL_CONTAINER_LABEL=all
-      - WEBHOOK_URL=${NOTIFY_WEBHOOK_URL}
+      - AUTOHEAL_INTERVAL=30
+      - AUTOHEAL_START_PERIOD=60
+      # ntfy push with proper title/priority headers (autoheal's own WEBHOOK_URL posts raw JSON)
+      - POST_RESTART_SCRIPT=/post-restart.sh
+      - NOTIFY_WEBHOOK_URL=${NOTIFY_WEBHOOK_URL}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - ./autoheal-notify.sh:/post-restart.sh:ro
 
-  sportarr: # :1867
-    image: sportarr/sportarr:latest
-    container_name: sportarr
-    logging: *logging
-    environment:
-      - PUID=${USER_ID}
-      - PGID=${GROUP_ID}
-      - TZ=${TIMEZONE}
-      - UMASK=022
-    volumes:
-      - ${CONFIG_ROOT:-.}/sportarr:/config
-      - ${DATA_ROOT}:/data
-    restart: unless-stopped
-    labels:
-      - tsdproxy.enable=true
-      - tsdproxy.name=sportarr
-      - tsdproxy.port.1=443/https:1867/http
-      - tsdproxy.port.2=80/http:1867/http
-    network_mode: host
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:1867"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
-
-  # Maintainerr has no login and its API returns stored credentials, so it
-  # listens on loopback only. Reach it with:
-  #   ssh -L 6246:localhost:6246 192.168.1.100  ->  http://localhost:6246
+  # Maintainerr has no login and its API returns stored credentials, so it is
+  # published on loopback + docker0 only (tsdproxy -> https://maintainerr.<tailnet>).
+  # From the LAN use: ssh -L 6246:localhost:6246 192.168.1.100 -> http://localhost:6246
+  # It reaches Jellyfin/Seerr/*arr/qBit at http://192.168.1.100:<port> (ufw allows 172.16/12).
   maintainerr: # 127.0.0.1:6246
     container_name: maintainerr
-    image: ghcr.io/maintainerr/maintainerr:latest
+    image: ghcr.io/maintainerr/maintainerr:latest@sha256:5dcd5bef9d49c614bb74453df3da198afc05a38d8e2cd96b3669bc2c76a94112
+    mem_limit: 1g
     restart: unless-stopped
     logging: *logging
     environment:
       - PUID=${USER_ID}
       - PGID=${GROUP_ID}
       - TZ=${TIMEZONE}
-      - UI_HOSTNAME=127.0.0.1
     volumes:
       - ${CONFIG_ROOT:-.}/maintainerr:/opt/data
       - ${DATA_ROOT}:/data
-    network_mode: host
+    ports:
+      - "127.0.0.1:6246:6246"
+      - "172.17.0.1:6246:6246"  # tsdproxy reaches it over the docker bridge
+    labels:
+      - tsdproxy.enable=true
+      - tsdproxy.name=maintainerr
+      - tsdproxy.container_port=6246
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:6246"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 30s
+
+  # Subtitles for Sonarr/Radarr (English profile). No login, so loopback + docker0 only
+  # (tsdproxy -> https://bazarr.<tailnet>); talks to the arrs at http://192.168.1.100.
+  bazarr: # 127.0.0.1:6767
+    container_name: bazarr
+    image: lscr.io/linuxserver/bazarr:v1.6.2-ls373@sha256:e0c5d45965242830c5eeddaafe9ae2b5e8ca3f6c01ecda9ee9364f550921dc50
+    mem_limit: 1536m
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      - PUID=${USER_ID}
+      - PGID=${GROUP_ID}
+      - TZ=${TIMEZONE}
+    volumes:
+      - ${CONFIG_ROOT:-.}/bazarr:/config
+      - ${DATA_ROOT}:/data
+    ports:
+      - "127.0.0.1:6767:6767"
+      - "172.17.0.1:6767:6767"  # tsdproxy reaches it over the docker bridge
+    labels:
+      - tsdproxy.enable=true
+      - tsdproxy.name=bazarr
+      - tsdproxy.container_port=6767
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6767/api/system/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s

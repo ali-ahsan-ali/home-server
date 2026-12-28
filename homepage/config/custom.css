@@ -1,0 +1,44 @@
+html, body {
+  background-color: #111110 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+#page_wrapper {
+  background-color: #111110 !important;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.service-card, .bookmark {
+  background-color: #191816 !important;
+  border: 1px solid #2A2824 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  transition: border-color 0.14s ease, background-color 0.14s ease !important;
+}
+
+.service-card:hover, .bookmark:hover {
+  border-color: #423E37 !important;
+  background-color: #1F1E1B !important;
+}
+
+.service-group-name, .bookmark-group-name {
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
+  color: #9C968B !important;
+}
+
+.service-block {
+  background-color: #141311 !important;
+  border: 1px solid #25231F !important;
+  border-radius: 6px !important;
+}
+
+.service-block .font-bold,
+.information-widget-resource .font-bold {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace !important;
+  font-weight: 500 !important;
+}

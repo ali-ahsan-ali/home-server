@@ -1,0 +1,23 @@
+# Static site for https://example.com, served on the home server.
+# Then add to the "home" tunnel's ingress (above the 404 catch-all):
+#   - hostname: example.com
+#     service: http://localhost:8097
+# and run: ~/bin/cloudflared tunnel route dns home example.com
+services:
+  site:
+    image: nginx:stable
+    container_name: personal-site
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8097:80"
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

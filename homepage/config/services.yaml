@@ -1,0 +1,135 @@
+- Daily:
+    - Home Assistant:
+        icon: home-assistant.svg
+        href: https://homeassistant.example.com
+        description: Smart home & automations
+        siteMonitor: http://192.168.1.100:8123/manifest.json
+        widget:
+          type: homeassistant
+          url: http://192.168.1.100:8123
+          key: "{{HOMEPAGE_VAR_HA_TOKEN}}"
+    - Immich Photos:
+        icon: immich.svg
+        href: https://photos.example.com
+        description: Photo library & backup
+        siteMonitor: http://192.168.1.100:2283/api/server/ping
+    - Resume (example.org):
+        icon: mdi-file-account-outline
+        href: https://example.org
+        description: Public resume site
+        siteMonitor: https://example.org
+
+- Media:
+    - Jellyfin:
+        icon: jellyfin.svg
+        href: https://jellyfin.your-tailnet.ts.net
+        description: Media streaming (QSV)
+        siteMonitor: http://192.168.1.100:8096/health
+    - Jellyseerr:
+        icon: jellyseerr.svg
+        href: https://jellyseerr.example.com
+        description: Movie & TV requests
+        siteMonitor: http://192.168.1.100:5055/api/v1/status
+        widget:
+          type: jellyseerr
+          url: http://192.168.1.100:5055
+          key: "{{HOMEPAGE_VAR_JELLYSEERR_KEY}}"
+    - Pinchflat:
+        icon: youtube.svg
+        href: https://pinchflat.your-tailnet.ts.net
+        description: F1 & Dota 2 highlights
+        siteMonitor: http://host.docker.internal:8945/healthcheck
+    - Maintainerr:
+        icon: mdi-broom
+        href: https://maintainerr.your-tailnet.ts.net
+        description: Auto-cleanup rules
+        siteMonitor: http://host.docker.internal:6246
+
+- Downloads:
+    - Sonarr:
+        icon: sonarr.svg
+        href: https://sonarr.example.com
+        description: TV series
+        siteMonitor: http://192.168.1.100:8989/ping
+        widget:
+          type: sonarr
+          url: http://192.168.1.100:8989
+          key: "{{HOMEPAGE_VAR_SONARR_KEY}}"
+    - Radarr:
+        icon: radarr.svg
+        href: https://radarr.example.com
+        description: Movies
+        siteMonitor: http://192.168.1.100:7878/ping
+        widget:
+          type: radarr
+          url: http://192.168.1.100:7878
+          key: "{{HOMEPAGE_VAR_RADARR_KEY}}"
+    - Prowlarr:
+        icon: prowlarr.svg
+        href: https://prowlarr.example.com
+        description: Indexers
+        siteMonitor: http://192.168.1.100:9696/ping
+        widget:
+          type: prowlarr
+          url: http://192.168.1.100:9696
+          key: "{{HOMEPAGE_VAR_PROWLARR_KEY}}"
+    - qBittorrent:
+        icon: qbittorrent.svg
+        href: https://qbittorrent.example.com
+        description: Downloads
+        siteMonitor: http://192.168.1.100:9090
+
+- System:
+    - Mac mini:
+        icon: apple.svg
+        href: https://beszel.your-tailnet.ts.net
+        description: M2 16GB · Tailscale push
+        siteMonitor: http://host.docker.internal:11436/mac/health
+        widget:
+          type: customapi
+          url: http://host.docker.internal:11436/mac
+          refreshInterval: 15000
+          mappings:
+            - field: diskFree
+              label: SSD Free
+            - field: ramFree
+              label: RAM Free
+            - field: agents.antigravity
+              label: Antigravity
+    - Docker Fleet:
+        icon: docker.svg
+        href: https://portainer.your-tailnet.ts.net
+        description: Debian N100 containers
+        siteMonitor: http://host.docker.internal:11436/health
+        widget:
+          type: customapi
+          url: http://host.docker.internal:11436/docker
+          refreshInterval: 30000
+          mappings:
+            - field: running
+              label: Running
+            - field: unhealthy
+              label: Unhealthy
+            - field: status
+              label: Status
+    - Beszel:
+        icon: beszel.svg
+        href: https://beszel.your-tailnet.ts.net
+        description: Metrics, CPU & NVMe temps
+        siteMonitor: http://host.docker.internal:8090/api/health
+    - Scheduled Jobs:
+        icon: mdi-clock-check-outline
+        href: https://beszel.your-tailnet.ts.net
+        description: Sync, Immich backup & qBit clean
+        siteMonitor: http://host.docker.internal:11436/health
+        widget:
+          type: customapi
+          url: http://host.docker.internal:11436/debian-ops
+          refreshInterval: 60000
+          mappings:
+            - field: healthSyncLast
+              label: Health
+            - field: immichBackupLast
+              label: Immich
+            - field: qbitCleanupLast
+              label: qBit

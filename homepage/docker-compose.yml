@@ -1,0 +1,63 @@
+# Private Tailscale start page at https://home.your-tailnet.ts.net (via tsdproxy).
+# Bound strictly to loopback + docker0 bridge (zero 0.0.0.0 LAN exposure; no docker.sock mounted).
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  homelab-status:
+    image: python:3.12-alpine
+    container_name: homelab-status
+    restart: unless-stopped
+    logging: *logging
+    network_mode: host
+    user: "1000:1000"
+    group_add:
+      - "994"
+    command: ["python3", "/app/status-api.py"]
+    volumes:
+      - ./status-api.py:/app/status-api.py:ro
+      - ./.mac-status-token:/app/mac-status.token:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /home/user/server/google-health-sync/sync.log:/host_logs/health_sync.log:ro
+      - /home/user/immich-backups/backup.log:/host_logs/immich_backup.log:ro
+      - /home/user/bin/qbit-orphan-cleanup.log:/host_logs/qbit_cleanup.log:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://172.17.0.1:11436/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v1.7.0
+    container_name: homepage
+    restart: unless-stopped
+    logging: *logging
+    env_file: .env
+    depends_on:
+      - homelab-status
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Australia/Sydney
+      HOMEPAGE_ALLOWED_HOSTS: example.com,www.example.com,home.your-tailnet.ts.net,localhost:3005,127.0.0.1:3005,localhost:3000,127.0.0.1:3000,172.17.0.1:3005
+    ports:
+      - "127.0.0.1:3005:3000"
+      - "172.17.0.1:3005:3000"
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ./config:/app/config:ro
+      - ./logs:/app/config/logs
+      - /ssd:/ssd:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    labels:
+      - tsdproxy.enable=true
+      - tsdproxy.name=home
+      - tsdproxy.container_port=3000

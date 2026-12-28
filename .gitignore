@@ -1,14 +1,86 @@
-# Ignore everything
+# Allowlist-style .gitignore so secrets, runtime data, and personal configs never enter this public repo.
 *
 
-# But not these files...
 !.gitignore
-!docker-compose.yml
-# etc...
+!README.md
 
-# ...even if they are in subdirectories
-!*/
-# nested third-party clones
-home-assistant/ha-blueprints/
-home-assistant/Xiaomi-cloud-tokens-extractor/
-immich/
+# Compose stacks & templates
+!adguard-dns/
+!adguard-dns/docker-compose.yml
+!adguard-dns/worker-failover.js
+!beszel/
+!beszel/docker-compose.yml
+!cloudflared/
+!cloudflared/docker-compose.yml
+!cloudflared/config.yml.example
+!docker-alerts/
+!docker-alerts/docker-compose.yml
+!home-assistant/
+!home-assistant/docker-compose.yml
+!home-assistant/entity-check/
+!home-assistant/entity-check/*.sh
+!home-assistant/entity-check/*.py
+!homepage/
+!homepage/docker-compose.yml
+!homepage/status-api.py
+!homepage/config/
+!homepage/config/*.yaml
+!homepage/config/custom.css
+!immich-app/
+!immich-app/docker-compose.yml
+!matter-server/
+!matter-server/docker-compose.yml
+!matter-server/enable-thread-ipv6.sh
+!media-server/
+!media-server/docker-compose.yml
+!media-server/autoheal-notify.sh
+!personal-site/
+!personal-site/docker-compose.yml
+!personal-site/nginx.conf
+!pinchflat/
+!pinchflat/docker-compose.yml
+!portainer/
+!portainer/docker-compose.yml
+!tsdproxy/
+!tsdproxy/docker-compose.yml
+!tsdproxy/tsdproxy.yaml.example
+
+# Host ops scripts
+!scripts/
+!scripts/*.sh
+!scripts/*.py
+!scripts/server-doctor
+!scripts/server-update
+
+# Auxiliary host services
+!services/
+!services/foqos-beacon-checker/
+!services/foqos-beacon-checker/*.py
+!services/mail-watcher/
+!services/mail-watcher/*.py
+!services/mail-watcher/.env.example
+
+# User systemd units
+!systemd-user/
+!systemd-user/*.service
+
+# Mac mini status agent
+!mac-mini/
+!mac-mini/*.mjs
+!mac-mini/*.plist.example
+
+# Explicitly block sensitive / private files even if matched above
+.env
+*.env
+*.key
+*.pem
+*.db
+*.log
+*.log.*
+*.bak*
+*.before-*
+credentials.json
+tsdproxy.yaml
+AdGuardHome.yaml
+secrets/
+google-health-sync/

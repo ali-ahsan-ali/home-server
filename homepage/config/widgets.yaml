@@ -1,0 +1,16 @@
+- resources:
+    cpu: true
+    memory: true
+    cputemp: true
+    units: metric
+    uptime: true
+    disk:
+      - /
+      - /ssd
+- datetime:
+    text_size: lg
+    locale: en-AU
+    format:
+      dateStyle: medium
+      timeStyle: short
+      hour12: false

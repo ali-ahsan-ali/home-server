@@ -1,0 +1,33 @@
+# Pushes to ntfy when any container crashes (non-zero exit) or is OOM-killed. Docker restarts
+# crashed containers silently and autoheal only sees unhealthy running ones, so this fills the gap.
+# Exit 0, 143 (SIGTERM), and portainer's SIGTERM exit 2 stay quiet.
+services:
+  docker-alerts:
+    image: docker@sha256:34507eb5069d8be82c95dd3b6987d4250fd5fee49b82e2509b7d7a7030740d6d
+    container_name: docker-alerts
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - TZ=Australia/Sydney
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "docker events"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        docker events --filter type=container --filter event=die --filter event=oom \
+          --format "{{.Action}} {{.Actor.Attributes.name}} {{index .Actor.Attributes \"exitCode\"}}" |
+        while read -r action name code; do
+          case "$$name:$$action:$$code" in *:die:0|*:die:143|portainer:die:2) continue ;; esac
+          msg="$$name: $$action (exit $${code:-?}); Docker restarts it if its policy allows. Logs: docker logs --tail 50 $$name"
+          echo "$$msg"
+          wget -q -O /dev/null --header "Title: Container $$action: $$name" --header "Priority: high" --header "Tags: warning" --post-data "$$msg" "$$NOTIFY_WEBHOOK_URL" || echo "ntfy send failed"
+        done

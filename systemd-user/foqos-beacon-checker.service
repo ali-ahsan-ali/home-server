@@ -1,0 +1,18 @@
+[Unit]
+Description=Foqos Bluetooth Zone Beacon Alive Checker
+After=network-online.target avahi-daemon.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /home/user/foqos-beacon-checker/beacon-checker.py
+Environment=FOQOS_BEACON_PORT=18765
+Environment=FOQOS_BEACON_WIFI_HOST=foqos-beacon.local
+Environment=FOQOS_BEACON_WIFI_PORT=3232
+Environment=FOQOS_BEACON_UUID=00000000-0000-0000-0000-000000000000
+Environment=FOQOS_BEACON_PROBE_INTERVAL=5
+Environment=FOQOS_BEACON_STALE_SECONDS=15
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

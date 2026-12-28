@@ -1,0 +1,23 @@
+# Matter server (matter.js) for Home Assistant's Matter integration, added 9 Nov 2026:
+# Thread devices (IKEA plugs and bulbs) through the HomePod minis' border routers.
+# Needs IPv6 on enp1s0 (enable-thread-ipv6.sh). Listens on localhost only, because
+# its WebSocket API has no login; Home Assistant (host network) reaches it there.
+# Dashboard: ssh -L 5580:localhost:5580 192.168.1.100, then http://localhost:5580
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+services:
+  matter-server:
+    image: ghcr.io/matter-js/matterjs-server:1.5.5
+    container_name: matter-server
+    restart: unless-stopped
+    network_mode: host
+    logging: *logging
+    environment:
+      TZ: Australia/Sydney
+      STORAGE_PATH: /data
+      LISTEN_ADDRESS: 127.0.0.1
+      PRIMARY_INTERFACE: enp1s0
+    volumes:
+      - ./data:/data
+      - /etc/localtime:/etc/localtime:ro

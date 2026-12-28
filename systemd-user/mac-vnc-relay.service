@@ -1,0 +1,10 @@
+[Unit]
+Description=Relay Tailscale YOUR_SERVER_TAILSCALE_IP:5900 to Mac mini Screen Sharing (LAN .118, Tailscale .3, mDNS)
+
+[Service]
+ExecStart=/usr/bin/python3 /home/user/claude/scripts/tcp_relay.py YOUR_SERVER_TAILSCALE_IP 5900 YOUR_MAC_LAN_IP:5900 YOUR_MAC_TAILSCALE_IP:5900 your-mac.local:5900
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

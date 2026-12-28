@@ -1,0 +1,17 @@
+- Utilities:
+    - AdGuard DNS:
+        - abbr: AG
+          href: http://YOUR_SERVER_TAILSCALE_IP:3000
+          description: Tailscale DNS UI
+    - Bazarr:
+        - abbr: BZ
+          href: https://bazarr.your-tailnet.ts.net
+          description: Subtitles
+    - Portainer:
+        - abbr: PT
+          href: https://portainer.your-tailnet.ts.net
+          description: Docker UI
+    - Cloudflare:
+        - abbr: CF
+          href: https://dash.cloudflare.com
+          description: DNS & Access

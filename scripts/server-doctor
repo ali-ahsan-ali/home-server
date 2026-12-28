@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# Fast (<2s) read-only health & hygiene summary for Ali's Debian 12 home server.
+# Usage: server-doctor [--json]
+set -euo pipefail
+
+if [ -x /home/user/bin/weekly-ops-digest.sh ]; then
+  /home/user/bin/weekly-ops-digest.sh --refresh-health >/dev/null 2>&1 || true
+fi
+
+python3 - "${1:-}" <<'PY'
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.request
+from datetime import datetime
+
+json_mode = (sys.argv[1] == "--json")
+
+def run(cmd):
+    try:
+        return subprocess.check_output(cmd, stderr=subprocess.DEVNULL, text=True).strip()
+    except Exception:
+        return ""
+
+def http_ok(url):
+    try:
+        req = urllib.request.Request(url, method="GET")
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            return 200 <= resp.status < 400
+    except Exception:
+        return False
+
+kernel = run(["uname", "-r"])
+uptime_s = float(open("/proc/uptime").read().split()[0])
+uptime_days = round(uptime_s / 86400, 1)
+loadavg = " ".join(open("/proc/loadavg").read().split()[:3])
+
+temp_c = None
+try:
+    temp_c = round(int(open("/sys/class/thermal/thermal_zone0/temp").read().strip()) / 1000, 1)
+except Exception:
+    pass
+
+swappiness = run(["cat", "/proc/sys/vm/swappiness"])
+meminfo = {}
+for ln in open("/proc/meminfo"):
+    k, v = ln.split(":", 1)
+    meminfo[k.strip()] = int(v.strip().split()[0])  # kB
+
+mem_total_gib = round(meminfo.get("MemTotal", 0) / 1048576, 1)
+mem_avail_gib = round(meminfo.get("MemAvailable", 0) / 1048576, 1)
+swap_total_mib = int(meminfo.get("SwapTotal", 0) / 1024)
+swap_used_mib = int((meminfo.get("SwapTotal", 0) - meminfo.get("SwapFree", 0)) / 1024)
+
+def fs_stats(path):
+    st = os.statvfs(path)
+    used = (st.f_blocks - st.f_bfree) * st.f_frsize
+    avail = st.f_bavail * st.f_frsize
+    pct = int((used * 100 + (used + avail) - 1) // (used + avail)) if (used + avail) else 0
+    return {"pct": pct, "free_gib": round(avail / (1024 ** 3), 1)}
+
+root_fs = fs_stats("/")
+ssd_fs = fs_stats("/ssd")
+
+reboot_req = os.path.exists("/var/run/reboot-required")
+reboot_pkgs = []
+if os.path.exists("/var/run/reboot-required.pkgs"):
+    reboot_pkgs = [ln.strip() for ln in open("/var/run/reboot-required.pkgs") if ln.strip()]
+
+# Borg last run
+backup_rc, backup_iso = None, ""
+if os.path.exists("/ssd/backups/backup.log"):
+    pat = re.compile(r"^===\s+(\S+)\s+done\s+\(rc=(\d+)\)")
+    for ln in open("/ssd/backups/backup.log", errors="replace"):
+        m = pat.match(ln)
+        if m:
+            backup_iso, backup_rc = m.group(1), int(m.group(2))
+
+# Entity check last run
+ent_rc, ent_iso = None, ""
+ent_log = "/home/user/server/home-assistant/entity-check/entity-check.log"
+if os.path.exists(ent_log):
+    pat_e = re.compile(r"^===\s+(\S+)\s+exit\s+(\d+)")
+    for ln in open(ent_log, errors="replace"):
+        m = pat_e.match(ln)
+        if m:
+            ent_iso, ent_rc = m.group(1), int(m.group(2))
+
+# Containers (filtering out-of-scope stopped departures containers)
+ps_lines = run(["docker", "ps", "--format", "{{.Names}}|{{.Status}}"]).splitlines()
+running = len(ps_lines)
+healthy = sum(1 for ln in ps_lines if "(healthy)" in ln)
+unhealthy = [ln.split("|")[0] for ln in ps_lines if "unhealthy" in ln.lower()]
+
+portainer_ok = http_ok("http://127.0.0.1:9000/api/system/status")
+beszel_ok = http_ok("http://127.0.0.1:8090/api/health")
+homepage_ok = http_ok("http://127.0.0.1:3005/api/healthcheck")
+
+git_dirty = run(["git", "-C", "/home/user/server", "status", "--porcelain"])
+git_clean = (git_dirty == "")
+
+report = {
+    "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
+    "kernel": kernel,
+    "uptime_days": uptime_days,
+    "loadavg": loadavg,
+    "cpu_temp_c": temp_c,
+    "reboot_required": reboot_req,
+    "reboot_pkgs": reboot_pkgs,
+    "memory": {"avail_gib": mem_avail_gib, "total_gib": mem_total_gib, "swap_used_mib": swap_used_mib, "swap_total_mib": swap_total_mib, "swappiness": swappiness},
+    "disks": {"root": root_fs, "ssd": ssd_fs},
+    "backup": {"last_rc": backup_rc, "last_iso": backup_iso},
+    "entity_check": {"last_rc": ent_rc, "last_iso": ent_iso},
+    "containers": {"running": running, "healthy": healthy, "unhealthy": unhealthy},
+    "endpoints": {"portainer": portainer_ok, "beszel": beszel_ok, "homepage": homepage_ok},
+    "git_server_clean": git_clean,
+}
+
+if json_mode:
+    print(json.dumps(report, indent=2))
+    sys.exit(0 if (not unhealthy and backup_rc == 0) else 1)
+
+print("=== HOME SERVER DOCTOR (192.168.1.100) ===")
+rb_str = f"YES ({len(reboot_pkgs)} pkgs: {', '.join(reboot_pkgs)})" if reboot_req else "no"
+print(f"[Host]       kernel {kernel} | up {uptime_days}d | load {loadavg} | temp {temp_c}C | reboot_needed: {rb_str}")
+print(f"[Memory]     {mem_avail_gib}/{mem_total_gib} GiB avail | swap {swap_used_mib}/{swap_total_mib} MiB (swappiness={swappiness})")
+print(f"[Storage]    /ssd: {ssd_fs['pct']}% used ({ssd_fs['free_gib']} GiB free) | /: {root_fs['pct']}% used ({root_fs['free_gib']} GiB free)")
+bk_tag = "OK" if backup_rc == 0 else f"WARN(rc={backup_rc})"
+ec_tag = "OK" if ent_rc == 0 else f"WARN(exit={ent_rc})"
+print(f"[Backups]    Borg: {bk_tag} ({backup_iso}) | HA entity-check: {ec_tag} ({ent_iso})")
+uh_str = f"UNHEALTHY={','.join(unhealthy)}" if unhealthy else "0 unhealthy"
+print(f"[Containers] {running} running ({healthy} with healthcheck OK, {uh_str})")
+print(f"[Endpoints]  portainer={'OK' if portainer_ok else 'DOWN'} | beszel={'OK' if beszel_ok else 'DOWN'} | homepage={'OK' if homepage_ok else 'DOWN'}")
+print(f"[/home/user/server git] {'clean' if git_clean else 'uncommitted changes present'}")
+
+sys.exit(0 if (not unhealthy and backup_rc == 0) else 1)
+PY

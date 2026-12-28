@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Safe weekly container update & instant rollback helper for Ali's home server.
+# Replaces unattended 04:00 AM Watchtower swaps (Watchtower now runs MONITOR_ONLY).
+#
+# Usage:
+#   server-update --status                  # Show current stack images and backup precondition
+#   server-update [--force] [--os]          # Snapshot compose+digests, pull & recreate changed stacks, verify health
+#   server-update --rollback [snapshot-dir] # Restore compose files (with pinned digests) from pre-update snapshot
+set -euo pipefail
+
+STACKS=(
+  /home/user/server/beszel
+  /home/user/server/cloudflared
+  /home/user/server/homepage
+  /home/user/server/home-assistant
+  /home/user/server/matter-server
+  /home/user/server/media-server
+  /home/user/server/portainer
+  /home/user/server/tsdproxy
+  /home/user/personal-site
+)
+
+SNAP_BASE="/ssd/backups"
+LATEST_LINK="$SNAP_BASE/latest-pre-update"
+
+usage() {
+  sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+check_recent_backup() {
+  local last_line
+  last_line=$(grep -E '^=== .* done \(rc=' /ssd/backups/backup.log 2>/dev/null | tail -n 1 || true)
+  if [[ "$last_line" != *"done (rc=0)"* ]]; then
+    echo "ERROR: Last Borg backup in /ssd/backups/backup.log did not finish with rc=0: ${last_line:-<missing>}" >&2
+    echo "Run 'sudo /home/user/bin/backup-configs.sh' first (or pass --force)." >&2
+    return 1
+  fi
+  echo "Verified recent clean Borg backup: $last_line"
+}
+
+if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+  usage
+  exit 0
+fi
+
+if [ "${1:-}" = "--status" ]; then
+  check_recent_backup || true
+  echo ""
+  docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
+  exit 0
+fi
+
+if [ "${1:-}" = "--rollback" ]; then
+  target="${2:-}"
+  if [ -z "$target" ]; then
+    [ -L "$LATEST_LINK" ] || { echo "ERROR: No snapshot specified and $LATEST_LINK does not exist." >&2; exit 1; }
+    target=$(readlink -f "$LATEST_LINK")
+  fi
+  [ -d "$target" ] || { echo "ERROR: Snapshot directory not found: $target" >&2; exit 1; }
+  echo "=== Rolling back stacks from $target ==="
+  for dir in "${STACKS[@]}"; do
+    name=$(basename "$dir")
+    if [ -f "$target/$name/docker-compose.yml" ]; then
+      cp -a "$target/$name/docker-compose.yml" "$dir/docker-compose.yml"
+      echo "Restored $dir/docker-compose.yml -> running docker compose up -d"
+      docker compose -f "$dir/docker-compose.yml" up -d
+    fi
+  done
+  echo "=== Rollback complete; running server-doctor ==="
+  /home/user/bin/server-doctor
+  exit 0
+fi
+
+FORCE=0
+RUN_OS=0
+for arg in "$@"; do
+  case "$arg" in
+    --force) FORCE=1 ;;
+    --os) RUN_OS=1 ;;
+    *) echo "Unknown option: $arg" >&2; usage; exit 1 ;;
+  esac
+done
+
+[ "$FORCE" -eq 1 ] || check_recent_backup
+
+stamp=$(date +%Y-%m-%dT%H%M%S)
+snap="$SNAP_BASE/pre-update-$stamp"
+mkdir -p "$snap"
+echo "=== Saving rollback snapshot to $snap ==="
+docker ps --no-trunc --format "{{.Names}} {{.Image}} {{.ID}}" > "$snap/running-containers.txt"
+for cid in $(docker ps -q); do
+  cname=$(docker inspect --format '{{.Name}}' "$cid" | sed 's#^/##')
+  cimg=$(docker inspect --format '{{.Config.Image}}' "$cid")
+  cdigest=$(docker image inspect --format '{{if .RepoDigests}}{{index .RepoDigests 0}}{{else}}{{.Id}}{{end}}' "$cimg" 2>/dev/null || true)
+  printf "%-30s %-55s %s\n" "$cname" "$cimg" "$cdigest" >> "$snap/image-digests.txt"
+done
+
+for dir in "${STACKS[@]}"; do
+  [ -f "$dir/docker-compose.yml" ] || continue
+  name=$(basename "$dir")
+  mkdir -p "$snap/$name"
+  cp -a "$dir/docker-compose.yml" "$snap/$name/docker-compose.yml"
+done
+ln -sfn "$snap" "$LATEST_LINK"
+
+echo "=== Pulling & recreating updated stacks ==="
+for dir in "${STACKS[@]}"; do
+  [ -f "$dir/docker-compose.yml" ] || continue
+  echo "--- $(basename "$dir")"
+  docker compose -f "$dir/docker-compose.yml" pull
+  docker compose -f "$dir/docker-compose.yml" up -d
+done
+
+echo "=== Waiting 30s for container healthchecks to settle ==="
+sleep 30
+if [ -x /home/user/server/home-assistant/entity-check/nightly-entity-check.sh ]; then
+  /home/user/server/home-assistant/entity-check/nightly-entity-check.sh
+fi
+
+if [ "$RUN_OS" -eq 1 ]; then
+  echo "=== Running Debian package upgrades (sudo) ==="
+  sudo apt-get update && sudo apt-get upgrade -y && sudo apt-get autoremove --purge -y
+fi
+
+/home/user/bin/server-doctor
+echo "Rollback snapshot if needed: server-update --rollback $snap"
